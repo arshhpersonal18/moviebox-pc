@@ -1,0 +1,7 @@
+out/
+input/
+dist/
+installer/MovieboxPayload.zip
+*.class
+*.jar
+*.exe
