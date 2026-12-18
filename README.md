@@ -1,40 +1,76 @@
-# Moviebox PC (Java Desktop)
+# Moviebox PC v2.0.0
 
-A 100% open-source, ad-free Windows desktop streaming client built with **Java 21**, an embedded local HTTP/persistence backend, and a dark cinema UI — featuring 12 switchable streaming servers, live TMDB discovery, TV season & episode navigation, and zero sign-in.
-
-## Download
-
-Download the standalone single-file Windows installer from the [Latest Release](https://github.com/arshhpersonal18/moviebox-pc/releases/latest):
-
-- **`MovieboxInstaller.exe`** — Installs `Moviebox.exe` locally into `%LocalAppData%\Programs\Moviebox` with a bundled Java 21 runtime, Desktop & Start Menu shortcuts, and Windows Installed Apps registration (`Uninstall.bat`). No separate Java installation required.
+Moviebox PC is a native 64-bit Windows desktop application built with Kotlin, Compose Multiplatform Desktop, SQLite, and LibVLC. It pairs TMDB catalog discovery with local video playback and Internet Archive public-domain cinema.
 
 ## Features
 
-- **Netflix-Style Dark Cinema UI** — `#07080A` ink, `#00D2FF` cyan accent, left navigation sidebar (`Home`, `Movies`, `Series`, `Watchlist`, `Settings`), rotating TMDB hero, and horizontal content rails.
-- **12 Switchable Streaming Servers** — `VidLink HD`, `VidSrc.to`, `VidRift`, `EmbedWave`, `VidPrime`, `VidSrc.xyz`, `VidAPI`, `AutoEmbed`, `MultiEmbed`, `2Embed`, `MoviesAPI`, and `Nontongo`.
-- **TV Season & Episode Drawer** — Browse seasons, pick episodes, and step Prev/Next without leaving the player.
-- **System Tray & Native App Mode** — Embedded `HttpServer` on `127.0.0.1` with `/api/ping` lifecycle heartbeat and Windows System Tray menu (`Open Moviebox`, `Exit Moviebox`).
-- **100% Local Privacy** — Zero accounts, zero telemetry. Watchlist and Continue Watching are saved locally in `%APPDATA%\MovieboxJava\store.json`.
+- Native Windows desktop shell with custom title bar, window state persistence, and keyboard shortcuts (`Ctrl+F`, `Ctrl+1`–`5`, `Space`, `←`/`→`, `↑`/`↓`, `F`, `Esc`).
+- **Home**: Rotating hero banner, Continue Watching with stored resume positions, Public Domain Cinema, Trending, Popular, Top Rated, Upcoming Releases (future-dated only), and Anime.
+- **Discover**: Filterable catalog by category, genre, release year, minimum rating, language, and sort order with pagination.
+- **Search**: Debounced multi-search across movies and TV shows with local search history.
+- **Details**: Full-bleed backdrop, cast strip, seasons and episode browser, watchlist toggle, and local file launcher.
+- **My Library**: Watchlist, Continue Watching, Viewing History, and Local Media folder scanner stored in `%LOCALAPPDATA%\Moviebox\data\moviebox.db`.
+- **LibVLC Player**: Modular `PlaybackEngine` interface with hardware-backed `LibVlcPlaybackEngine`, seek, volume, playback speed, audio/subtitle track selection, and fullscreen cinema mode.
+- **Themes & Updates**: Dark (`#07080A`), Light (`#F6F3EC`), and System Default themes plus GitHub Releases update checker.
 
-## Build from Source
+## Architecture
 
-Requirements: **JDK 21** (with `javac`, `jar`, `jpackage`) and **.NET Framework 4.x** (`csc.exe`, built into Windows 10/11) for the installer.
-
-```powershell
-# 1. Compile Java & package Moviebox.exe app-image
-javac --release 21 -d out src\com\arshhispro\moviebox\pc\MovieboxApp.java
-Copy-Item resources\ui out\ui -Recurse -Force
-jar --create --file input\moviebox-pc.jar --main-class com.arshhispro.moviebox.pc.MovieboxApp -C out .
-jpackage --type app-image --name Moviebox --app-version 1.0.0 --icon resources\Moviebox.ico --input input --main-jar moviebox-pc.jar --main-class com.arshhispro.moviebox.pc.MovieboxApp --dest dist
-
-# 2. Bundle installer (MovieboxInstaller.exe)
-# Compress dist\Moviebox to installer\MovieboxPayload.zip and compile installer\MovieboxInstaller.cs with csc.exe
+```text
+composeApp/        Desktop entry point, Koin DI, window shell, MVI features
+core/model/        Domain models, MVI contracts, Windows AppPaths
+core/network/      Ktor client, TMDB API, Internet Archive API, GitHub Release API
+core/database/     SQLite JDBC database, schema migrations, DAOs
+core/playback/     PlaybackEngine interface and LibVlcPlaybackEngine (vlcj)
+core/designsystem/ Theme tokens, glass surfaces, desktop cards
+data/              Repository implementations and local media scanner
+installer/windows/ NSIS script (Moviebox.nsi) producing Moviebox-Setup.exe
 ```
 
-## Disclaimer
+## Requirements
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Moviebox does not host, upload, or store any media files.
+- Windows 10 or Windows 11 (64-bit)
+- JDK 21 (for building from source; `Moviebox-Setup.exe` bundles its own runtime)
+- VLC 64-bit (for LibVLC native playback)
+- NSIS 3.x (for building `Moviebox-Setup.exe`)
 
-## License
+## Development Setup
 
-MIT License — see [LICENSE](./LICENSE). Built by **Arshit Gautam** ([@arshhispro](https://www.instagram.com/arshhispro/) · [arshit-gautam.de5.net](https://arshit-gautam.de5.net)).
+Set your TMDB API key in the environment or configure it inside **Settings → Storage & Catalog Configuration**:
+
+```powershell
+$env:TMDB_API_KEY="your_tmdb_api_key"
+.\gradlew.bat :composeApp:run
+```
+
+## Building & Testing
+
+Run all unit tests:
+
+```powershell
+.\gradlew.bat test --no-daemon
+```
+
+Create the bundled Windows application image:
+
+```powershell
+.\gradlew.bat :composeApp:createDistributable --no-daemon
+```
+
+Build the Windows installer (`dist\Moviebox-Setup.exe`):
+
+```powershell
+& "C:\Program Files (x86)\NSIS\makensis.exe" installer\windows\Moviebox.nsi
+```
+
+## Installation, Repair & Uninstall
+
+- **Per-user install**: Installs to `%LOCALAPPDATA%\Programs\Moviebox\` without administrator privileges.
+- **Repair / Upgrade**: Re-running `Moviebox-Setup.exe` detects an existing install and restores application files while preserving `%LOCALAPPDATA%\Moviebox\`.
+- **Uninstall**: Removes application files and shortcuts, and asks before deleting local watchlist, history, and settings.
+
+## Privacy & Attribution
+
+- All watchlists, history, resume positions, and settings stay local in `%LOCALAPPDATA%\Moviebox\data\moviebox.db`. No analytics or telemetry are collected.
+- Catalog metadata is provided by the [TMDB API](https://www.themoviedb.org/). Moviebox PC is not endorsed or certified by TMDB.
+- Public-domain films are streamed from [Internet Archive](https://archive.org/) with explicit source attribution.
+- Licensed under the [MIT License](LICENSE).

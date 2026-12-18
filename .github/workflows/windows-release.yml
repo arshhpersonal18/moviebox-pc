@@ -1,0 +1,49 @@
+name: Windows Build & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: .\gradlew.bat test --no-daemon
+
+      - name: Build Windows app-image
+        run: .\gradlew.bat :composeApp:createDistributable --no-daemon
+
+      - name: Build NSIS Installer (Moviebox-Setup.exe)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          & "C:\Program Files (x86)\NSIS\makensis.exe" installer\windows\Moviebox.nsi
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Moviebox-Setup
+          path: dist/Moviebox-Setup.exe
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Moviebox-Setup.exe
+          generate_release_notes: true
