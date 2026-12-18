@@ -35,6 +35,9 @@ kotlin {
             implementation(libs.koin.compose)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor3)
+
+            implementation("me.friwi:jcefmaven:152.0.6")
+            implementation("me.friwi:jcef-natives-windows-amd64:jcef-17e805a+cef-152.0.6+g708dc14+chromium-152.0.7977.83")
         }
 
         jvmTest.dependencies {
@@ -52,8 +55,8 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.AppImage)
             packageName = "Moviebox"
-            packageVersion = "2.0.0"
-            description = "Moviebox PC v2.0.0 — Desktop Cinema Client"
+            packageVersion = "2.1.0"
+            description = "Moviebox PC v2.1.0 — Desktop Cinema Client"
             vendor = "Arshit Gautam (@arshhispro)"
 
             windows {
@@ -68,6 +71,8 @@ compose.desktop {
                 "java.naming",
                 "java.desktop",
                 "java.net.http",
+                "java.logging",
+                "java.xml",
                 "jdk.unsupported"
             )
         }

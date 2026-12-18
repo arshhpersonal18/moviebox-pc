@@ -9,6 +9,7 @@ import com.moviebox.desktop.core.playback.PlaybackState
 
 data class PlayerUiState(
     val playback: PlaybackState = PlaybackState(),
+    val source: PlayableSource? = null,
     val linkedItem: MediaItem? = null,
     val isFullscreen: Boolean = false
 ) : UiState
@@ -19,6 +20,8 @@ sealed interface PlayerIntent : UiIntent {
         val startPositionMs: Long = 0L,
         val linkedItem: MediaItem? = null
     ) : PlayerIntent
+    data class SwitchServer(val serverId: String) : PlayerIntent
+    data class SkipEpisode(val delta: Int) : PlayerIntent
     data object TogglePlayPause : PlayerIntent
     data class SeekTo(val positionMs: Long) : PlayerIntent
     data class SeekBy(val deltaMs: Long) : PlayerIntent

@@ -2,9 +2,13 @@ package com.moviebox.desktop
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -61,6 +66,7 @@ import com.moviebox.desktop.core.designsystem.GlassLevel
 import com.moviebox.desktop.core.designsystem.GlassSurface
 import com.moviebox.desktop.core.designsystem.MovieboxLogo
 import com.moviebox.desktop.core.designsystem.MovieboxTheme
+import com.moviebox.desktop.core.model.AppVersion
 import com.moviebox.desktop.core.model.MediaItem
 import com.moviebox.desktop.core.model.MediaType
 import com.moviebox.desktop.core.model.PlayableSource
@@ -83,6 +89,7 @@ import com.moviebox.desktop.feature.settings.SettingsScreen
 import com.moviebox.desktop.feature.settings.SettingsViewModel
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
+import org.koin.java.KoinJavaComponent.getKoin
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
@@ -126,12 +133,19 @@ fun MovieboxDesktopApp(
     var activeTab by remember { mutableStateOf<DesktopRoute>(DesktopRoute.Home) }
     val current = backstack.last()
     var toastMessage by remember { mutableStateOf<String?>(null) }
+    var showBootOverlay by remember { mutableStateOf(true) }
+    val bootProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        bootProgress.animateTo(1f, tween(1150, easing = FastOutSlowInEasing))
+        delay(220)
+        showBootOverlay = false
+    }
 
     val homeVm: HomeViewModel = koinInject()
     val discoverVm: DiscoverViewModel = koinInject()
     val searchVm: SearchViewModel = koinInject()
     val libraryVm: LibraryViewModel = koinInject()
-    val playerVm: PlayerViewModel = koinInject()
     val settingsVm: SettingsViewModel = koinInject()
 
     LaunchedEffect(toastMessage) {
@@ -156,7 +170,7 @@ fun MovieboxDesktopApp(
     }
 
     fun openPlayer(source: PlayableSource, resumeMs: Long = 0L, linkedItem: MediaItem? = null) {
-        playerVm.onIntent(PlayerIntent.Open(source, resumeMs, linkedItem))
+        getKoin().get<PlayerViewModel>().onIntent(PlayerIntent.Open(source, resumeMs, linkedItem))
         push(DesktopRoute.Player(source, resumeMs, linkedItem))
     }
 
@@ -240,7 +254,7 @@ fun MovieboxDesktopApp(
                         MovieboxLogo(size = 28)
                         Column {
                             Text("Moviebox", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = c.paper)
-                            Text("PC v2.0.0", style = MaterialTheme.typography.labelSmall, color = c.cyan)
+                            Text("PC v${AppVersion.NAME}", style = MaterialTheme.typography.labelSmall, color = c.cyan)
                         }
                     }
 
@@ -281,7 +295,10 @@ fun MovieboxDesktopApp(
                 AnimatedContent(
                     targetState = current,
                     transitionSpec = {
-                        fadeIn(tween(180, easing = EaseOutExpo)) togetherWith fadeOut(tween(120))
+                        (fadeIn(tween(260, easing = EaseOutExpo)) + scaleIn(
+                            animationSpec = tween(280, easing = EaseOutExpo),
+                            initialScale = 0.985f
+                        )) togetherWith fadeOut(tween(140))
                     },
                     label = "desktop_nav"
                 ) { route ->
@@ -332,14 +349,26 @@ fun MovieboxDesktopApp(
                             )
                         }
 
-                        is DesktopRoute.Player -> PlayerScreen(
-                            viewModel = playerVm,
-                            onFullscreenChanged = onFullscreenChanged,
-                            onBack = { pop() }
-                        )
+                        is DesktopRoute.Player -> {
+                            val playerVm: PlayerViewModel = koinInject()
+                            PlayerScreen(
+                                viewModel = playerVm,
+                                onFullscreenChanged = onFullscreenChanged,
+                                onBack = { pop() }
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        AnimatedVisibility(
+            visible = showBootOverlay,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(460)) + scaleOut(tween(460), targetScale = 1.03f),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            BootPreloader(progress = bootProgress.value)
         }
 
         AnimatedVisibility(
@@ -359,5 +388,59 @@ fun MovieboxDesktopApp(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun BootPreloader(progress: Float) {
+    val c = MovieboxTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(c.inkDeep, c.ink, c.inkDeep)))
+    ) {
+        Column(
+            modifier = Modifier.align(Alignment.Center),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            MovieboxLogo(size = 72)
+            Text(
+                text = "MOVIEBOX",
+                style = MaterialTheme.typography.displayLarge,
+                fontWeight = FontWeight.Black,
+                color = c.paper
+            )
+            Text(
+                text = "BOOTING PROJECTOR",
+                style = MaterialTheme.typography.labelSmall,
+                color = c.cyan
+            )
+            Box(
+                modifier = Modifier
+                    .width(260.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(c.line)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .background(c.cyan)
+                )
+            }
+            Text(
+                text = "${(progress.coerceIn(0f, 1f) * 100).toInt()}%  ·  Curating your cinema",
+                style = MaterialTheme.typography.labelSmall,
+                color = c.muted
+            )
+        }
+        Text(
+            text = "Movies · Series · Public Domain Cinema",
+            style = MaterialTheme.typography.labelSmall,
+            color = c.muted,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp)
+        )
     }
 }

@@ -86,8 +86,7 @@ interface SettingsRepository {
     suspend fun setCheckUpdatesOnStartup(enabled: Boolean)
     suspend fun saveWindowBounds(x: Int, y: Int, width: Int, height: Int, maximized: Boolean)
     suspend fun getWindowBounds(): WindowBounds?
-    suspend fun getTmdbApiKey(): String?
-    suspend fun setTmdbApiKey(key: String)
+    suspend fun setDefaultStreamingServer(serverId: String)
 }
 
 data class WindowBounds(

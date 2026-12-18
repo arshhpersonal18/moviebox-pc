@@ -4,6 +4,7 @@ import com.moviebox.desktop.core.model.HistoryEntry
 import com.moviebox.desktop.core.model.MediaItem
 import com.moviebox.desktop.core.model.MviViewModel
 import com.moviebox.desktop.core.model.PlayableSource
+import com.moviebox.desktop.core.model.StreamingServers
 import com.moviebox.desktop.core.network.NetworkResult
 import com.moviebox.desktop.data.CatalogRepository
 import com.moviebox.desktop.data.HistoryRepository
@@ -51,6 +52,10 @@ class HomeViewModel(
     }
 
     private fun resumeFromHistory(entry: HistoryEntry) {
+        StreamingServers.embeddedFromHistory(entry)?.let { embedded ->
+            sendEffect(HomeEffect.NavigateToPlayer(embedded, 0L))
+            return
+        }
         val uri = entry.sourceUri
         if (uri != null) {
             val source = if (entry.mediaKey.startsWith("ia:")) {

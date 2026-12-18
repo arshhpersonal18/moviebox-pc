@@ -9,7 +9,6 @@ import com.moviebox.desktop.core.model.UiState
 
 data class SettingsState(
     val settings: AppSettings = AppSettings(),
-    val tmdbKeyInput: String = "",
     val cacheSizeMb: Double = 0.0,
     val checkingUpdate: Boolean = false,
     val latestRelease: AppReleaseInfo? = null,
@@ -26,8 +25,7 @@ sealed interface SettingsIntent : UiIntent {
     data class SetStartFullscreen(val enabled: Boolean) : SettingsIntent
     data class SetRestoreBounds(val enabled: Boolean) : SettingsIntent
     data class SetCheckUpdates(val enabled: Boolean) : SettingsIntent
-    data class UpdateTmdbKeyInput(val key: String) : SettingsIntent
-    data object SaveTmdbKey : SettingsIntent
+    data class SetDefaultStreamingServer(val serverId: String) : SettingsIntent
     data object ClearCache : SettingsIntent
     data object CheckForUpdates : SettingsIntent
 }

@@ -27,7 +27,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +62,7 @@ import com.moviebox.desktop.core.designsystem.SectionHeader
 import com.moviebox.desktop.core.model.MediaItem
 import com.moviebox.desktop.core.model.MediaType
 import com.moviebox.desktop.core.model.PlayableSource
+import com.moviebox.desktop.core.model.StreamingServers
 import com.moviebox.desktop.core.network.api.TmdbImageUrls
 
 @Composable
@@ -205,14 +206,30 @@ fun DetailsScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Button(
-                                onClick = { onPickLocalForItem(item) },
+                                onClick = { viewModel.onIntent(DetailsIntent.PlayEmbedded(null)) },
                                 colors = ButtonDefaults.buttonColors(containerColor = c.cyan, contentColor = c.cyanInk),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.height(42.dp)
                             ) {
-                                Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Play Local File…", style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    text = if (item.type == MediaType.TV) {
+                                        val ep = state.episodes.firstOrNull { it.number == 1 } ?: state.episodes.firstOrNull()
+                                        "Watch S${state.selectedSeason} · E${ep?.number ?: 1}"
+                                    } else "Watch Now",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { onPickLocalForItem(item) },
+                                border = BorderStroke(1.dp, c.line),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(42.dp)
+                            ) {
+                                Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = c.paper, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("Play Local File…", style = MaterialTheme.typography.labelLarge, color = c.paper)
                             }
                             OutlinedButton(
                                 onClick = { viewModel.onIntent(DetailsIntent.ToggleWatchlist) },
@@ -254,12 +271,47 @@ fun DetailsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Outlined.Lock, contentDescription = null, tint = c.muted, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = c.cyan, modifier = Modifier.size(18.dp))
                         Text(
-                            "No authorized streaming provider is linked for this TMDB catalog entry. Open a local video file or browse Public Domain Cinema in Discover.",
+                            "Watch Now opens the selected source in the in-app web player. Streams are supplied by third-party providers — if a source is slow or unavailable, pick a different server below or save the title to My List while trying another.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = c.muted
                         )
+                    }
+                }
+            }
+        }
+
+        // Streaming server picker
+        item(key = "sources") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader("Streaming Sources")
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(StreamingServers.ALL, key = { it.id }) { server ->
+                        val selected = state.selectedServerId == server.id
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (selected) c.cyan else c.surfaceHigh)
+                                .border(1.dp, if (selected) c.cyan else c.lineSoft, RoundedCornerShape(12.dp))
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .clickable { viewModel.onIntent(DetailsIntent.SelectServer(server.id)) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = server.name,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) c.cyanInk else c.paper
+                            )
+                            Text(
+                                text = if (selected) "Selected · ${server.badge}" else server.badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (selected) c.cyanInk.copy(alpha = 0.75f) else c.muted
+                            )
+                        }
                     }
                 }
             }
@@ -303,6 +355,8 @@ fun DetailsScreen(
                             .clip(RoundedCornerShape(12.dp))
                             .background(c.surface)
                             .border(1.dp, c.lineSoft, RoundedCornerShape(12.dp))
+                            .pointerHoverIcon(PointerIcon.Hand)
+                            .clickable { viewModel.onIntent(DetailsIntent.PlayEmbedded(ep)) }
                             .padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -327,6 +381,14 @@ fun DetailsScreen(
                             if (ep.overview.isNotBlank()) {
                                 Text(ep.overview, style = MaterialTheme.typography.bodyMedium, color = c.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
+                        }
+                        IconButton(
+                            onClick = { viewModel.onIntent(DetailsIntent.PlayEmbedded(ep)) },
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(c.cyan.copy(alpha = 0.14f))
+                        ) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = "Play episode ${ep.number}", tint = c.cyan)
                         }
                     }
                 }

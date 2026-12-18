@@ -12,13 +12,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import uk.co.caprica.vlcj.binding.lib.LibC
 import uk.co.caprica.vlcj.factory.discovery.NativeDiscovery
+import uk.co.caprica.vlcj.factory.discovery.strategy.NativeDiscoveryStrategy
 import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
 import uk.co.caprica.vlcj.player.component.EmbeddedMediaPlayerComponent
 import java.awt.Color
 import java.awt.Component
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 class LibVlcPlaybackEngine : PlaybackEngine {
 
@@ -51,20 +54,12 @@ class LibVlcPlaybackEngine : PlaybackEngine {
 
     private fun initLibVlc(): Boolean {
         return runCatching {
-            val candidateDirs = listOfNotNull(
-                System.getProperty("moviebox.vlc.dir"),
-                System.getenv("VLC_PLUGIN_PATH"),
-                File(System.getProperty("user.dir"), "vlc").absolutePath,
-                "C:\\Program Files\\VideoLAN\\VLC",
-                "C:\\Program Files (x86)\\VideoLAN\\VLC"
-            )
+            val candidateDirs = findVlcCandidateDirs()
             candidateDirs.forEach { dir ->
-                val f = File(dir)
-                if (f.exists() && File(f, "libvlc.dll").exists()) {
-                    NativeLibrary.addSearchPath("libvlc", f.absolutePath)
-                }
+                NativeLibrary.addSearchPath("libvlc", dir)
             }
-            val found = NativeDiscovery().discover()
+            val strategy = ExplicitVlcDiscoveryStrategy(candidateDirs)
+            val found = NativeDiscovery(strategy).discover()
             if (!found) return false
 
             val comp = EmbeddedMediaPlayerComponent()
@@ -145,6 +140,75 @@ class LibVlcPlaybackEngine : PlaybackEngine {
             playerComponent = comp
             true
         }.getOrElse { false }
+    }
+
+    private fun findVlcCandidateDirs(): List<String> {
+        val candidates = LinkedHashSet<String>()
+
+        fun add(dir: String?) {
+            if (dir.isNullOrBlank()) return
+            val file = File(dir)
+            if (file.isDirectory && File(file, "libvlc.dll").isFile) {
+                candidates.add(file.absolutePath)
+            }
+        }
+
+        add(System.getProperty("moviebox.vlc.dir"))
+        add(System.getenv("VLC_HOME"))
+        System.getenv("VLC_PLUGIN_PATH")?.let { pluginPath ->
+            val pluginDir = File(pluginPath)
+            if (pluginDir.name.equals("plugins", ignoreCase = true)) {
+                add(pluginDir.parent)
+            } else {
+                add(pluginPath)
+            }
+        }
+        add(findVlcInstallDirFromRegistry())
+
+        val programFiles = System.getenv("ProgramFiles")
+        val programFilesX86 = System.getenv("ProgramFiles(x86)")
+        if (programFiles != null) add(File(programFiles, "VideoLAN\\VLC").absolutePath)
+        if (programFilesX86 != null) add(File(programFilesX86, "VideoLAN\\VLC").absolutePath)
+        add(File(System.getProperty("user.dir"), "vlc").absolutePath)
+        add(System.getProperty("compose.application.resources.dir")?.let { File(it, "vlc").absolutePath })
+        add(System.getProperty("jpackage.app-path")?.let { File(File(it).parentFile, "vlc").absolutePath })
+        add("C:\\Program Files\\VideoLAN\\VLC")
+        add("C:\\Program Files (x86)\\VideoLAN\\VLC")
+
+        return candidates.toList()
+    }
+
+    private fun findVlcInstallDirFromRegistry(): String? = runCatching {
+        val process = ProcessBuilder("reg", "query", "HKLM\\SOFTWARE\\VideoLAN\\VLC", "/v", "InstallDir")
+            .redirectErrorStream(true)
+            .start()
+        try {
+            if (!process.waitFor(1500L, TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+                return@runCatching null
+            }
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            Regex("""InstallDir\s+REG_SZ\s+(.+)""").find(output)?.groupValues?.getOrNull(1)?.trim()
+        } finally {
+            process.destroy()
+        }
+    }.getOrNull()
+
+    private class ExplicitVlcDiscoveryStrategy(
+        private val candidateDirs: List<String>
+    ) : NativeDiscoveryStrategy {
+        override fun supported(): Boolean = candidateDirs.isNotEmpty()
+
+        override fun discover(): String? = candidateDirs.firstOrNull()
+
+        override fun onFound(foundPath: String): Boolean = true
+
+        override fun onSetPluginPath(discoveredPath: String): Boolean {
+            val base = File(discoveredPath)
+            val pluginDir = listOf(File(base, "plugins"), File(File(base, "vlc"), "plugins"))
+                .firstOrNull { it.isDirectory } ?: return false
+            return LibC.INSTANCE._putenv("VLC_PLUGIN_PATH=${pluginDir.absolutePath}") == 0
+        }
     }
 
     private fun refreshTracks(mp: MediaPlayer) {

@@ -3,6 +3,7 @@ package com.moviebox.desktop.feature.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
@@ -23,8 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -40,7 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.moviebox.desktop.core.designsystem.GlassLevel
 import com.moviebox.desktop.core.designsystem.GlassSurface
@@ -49,6 +48,7 @@ import com.moviebox.desktop.core.designsystem.MovieboxTheme
 import com.moviebox.desktop.core.designsystem.SectionHeader
 import com.moviebox.desktop.core.model.AppPaths
 import com.moviebox.desktop.core.model.AppVersion
+import com.moviebox.desktop.core.model.StreamingServers
 import com.moviebox.desktop.core.model.ThemeMode
 import java.awt.Desktop
 import java.net.URI
@@ -177,7 +177,7 @@ fun SettingsScreen(
                     )
 
                     Text(
-                        "Keyboard Shortcuts: Space (Play/Pause) · ←/→ (±10s) · ↑/↓ (Volume) · F (Fullscreen) · Esc (Exit) · Ctrl+F (Search)",
+                        "Playback: Space (Play/Pause) · ←/→ (±10s) · ↑/↓ (Volume) · F (Theater Fullscreen) · Esc (Exit) · Ctrl+1–5 (Navigate). Web streams use the in-app source bar and episode controls instead of transport keys.",
                         style = MaterialTheme.typography.labelSmall,
                         color = c.muted
                     )
@@ -185,11 +185,44 @@ fun SettingsScreen(
             }
         }
 
-        // Storage & TMDB Configuration
+        // Streaming Sources & Storage
         item(key = "storage") {
             GlassSurface(level = GlassLevel.SUBTLE, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Storage & Catalog Configuration", style = MaterialTheme.typography.titleLarge, color = c.paper)
+                    Text("Streaming Sources & Storage", style = MaterialTheme.typography.titleLarge, color = c.paper)
+                    Text(
+                        "Choose the default web player used by Watch Now. Streams are supplied by third-party embeds — if one refuses to load, switch to another source from the player bar.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.muted
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        StreamingServers.ALL.forEach { server ->
+                            val selected = server.id == s.defaultStreamingServerId
+                            Column(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (selected) c.cyan else c.surfaceHigh)
+                                    .border(1.dp, if (selected) c.cyan else c.lineSoft, RoundedCornerShape(10.dp))
+                                    .pointerHoverIcon(PointerIcon.Hand)
+                                    .clickable { viewModel.onIntent(SettingsIntent.SetDefaultStreamingServer(server.id)) }
+                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                            ) {
+                                Text(
+                                    text = server.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) c.cyanInk else c.paper
+                                )
+                                Text(
+                                    text = if (selected) "Default" else server.badge,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (selected) c.cyanInk.copy(alpha = 0.75f) else c.muted
+                                )
+                            }
+                        }
+                    }
                     Text("Database: ${AppPaths.databaseFile.absolutePath}", style = MaterialTheme.typography.labelSmall, color = c.muted)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Image Cache: %.2f MB".format(state.cacheSizeMb), style = MaterialTheme.typography.bodyLarge, color = c.dim)
@@ -199,29 +232,6 @@ fun SettingsScreen(
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Text("Clear Cache")
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = state.tmdbKeyInput,
-                            onValueChange = { viewModel.onIntent(SettingsIntent.UpdateTmdbKeyInput(it)) },
-                            label = { Text("TMDB API Key (optional if TMDB_API_KEY env is set)") },
-                            visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = c.cyan,
-                                unfocusedBorderColor = c.line,
-                                focusedTextColor = c.paper,
-                                unfocusedTextColor = c.paper
-                            ),
-                            modifier = Modifier.weight(1f)
-                        )
-                        Button(
-                            onClick = { viewModel.onIntent(SettingsIntent.SaveTmdbKey) },
-                            colors = ButtonDefaults.buttonColors(containerColor = c.cyan, contentColor = c.cyanInk),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text("Save")
                         }
                     }
                 }
@@ -236,7 +246,7 @@ fun SettingsScreen(
                         MovieboxLogo(size = 38)
                         Column(Modifier.weight(1f)) {
                             Text("${AppVersion.PRODUCT_NAME} v${AppVersion.NAME}", style = MaterialTheme.typography.titleLarge, color = c.paper)
-                            Text("Kotlin · Compose Multiplatform Desktop · LibVLC", style = MaterialTheme.typography.bodyMedium, color = c.cyan)
+                            Text("Kotlin · Compose Multiplatform Desktop · LibVLC + Embedded Chromium", style = MaterialTheme.typography.bodyMedium, color = c.cyan)
                         }
                         Button(
                             onClick = { viewModel.onIntent(SettingsIntent.CheckForUpdates) },
@@ -295,7 +305,7 @@ fun SettingsScreen(
                     }
 
                     Text(
-                        "Moviebox PC uses the TMDB API for catalog metadata (not endorsed or certified by TMDB) and Internet Archive public-domain collections where explicitly licensed.",
+                        "Moviebox PC uses the TMDB API for catalog metadata (not endorsed or certified by TMDB), in-app web players for streaming sources, and Internet Archive public-domain collections. Third-party players may require their own network access and are provided by their respective owners.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.muted
                     )

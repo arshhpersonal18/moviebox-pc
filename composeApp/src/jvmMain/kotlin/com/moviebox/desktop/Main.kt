@@ -41,16 +41,19 @@ import coil3.memory.MemoryCache
 import com.moviebox.desktop.core.designsystem.MovieboxLogo
 import com.moviebox.desktop.core.designsystem.MovieboxTheme
 import com.moviebox.desktop.core.model.AppPaths
-import com.moviebox.desktop.core.model.AppSettings
 import com.moviebox.desktop.core.model.AppVersion
 import com.moviebox.desktop.core.playback.PlaybackEngine
 import com.moviebox.desktop.data.SettingsRepository
+import com.moviebox.desktop.data.WindowBounds
 import com.moviebox.desktop.di.appModule
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import org.koin.core.context.startKoin
 import org.koin.java.KoinJavaComponent.getKoin
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 import javax.imageio.ImageIO
 
 fun main() {
@@ -58,24 +61,20 @@ fun main() {
         modules(appModule)
     }
     val settingsRepo: SettingsRepository = koinApp.koin.get()
-    val playbackEngine: PlaybackEngine = koinApp.koin.get()
     runBlocking { settingsRepo.load() }
+    val initialSettings = runBlocking { settingsRepo.settings.first() }
     val savedBounds = runBlocking { settingsRepo.getWindowBounds() }
 
     application {
-        val settings by settingsRepo.settings.collectAsState(initial = AppSettings())
+        val workArea = remember { screenWorkArea() }
+        val settings by settingsRepo.settings.collectAsState(initial = initialSettings)
+        val (initialPosition, initialSize) = remember(workArea, savedBounds, settings.restoreWindowBounds) {
+            safeWindowBounds(workArea, savedBounds, settings.restoreWindowBounds)
+        }
         val windowState = rememberWindowState(
             placement = if (savedBounds?.maximized == true) WindowPlacement.Maximized else WindowPlacement.Floating,
-            position = if (savedBounds != null && settings.restoreWindowBounds) {
-                WindowPosition(savedBounds.x.dp, savedBounds.y.dp)
-            } else {
-                WindowPosition.Aligned(Alignment.Center)
-            },
-            size = if (savedBounds != null && settings.restoreWindowBounds) {
-                DpSize(savedBounds.width.dp, savedBounds.height.dp)
-            } else {
-                DpSize(1280.dp, 800.dp)
-            }
+            position = initialPosition,
+            size = initialSize
         )
         var isFullscreen by remember { mutableStateOf(false) }
 
@@ -113,7 +112,7 @@ fun main() {
                         maximized = windowState.placement == WindowPlacement.Maximized
                     )
                 }
-                playbackEngine.release()
+                koinApp.koin.getOrNull<PlaybackEngine>()?.release()
                 exitApplication()
             },
             state = windowState,
@@ -122,7 +121,7 @@ fun main() {
             resizable = true
         ) {
             LaunchedEffect(Unit) {
-                window.minimumSize = Dimension(1024, 680)
+                window.minimumSize = Dimension(900, 560)
                 iconBitmap?.let { window.iconImage = it }
             }
 
@@ -187,7 +186,7 @@ fun main() {
                                                     maximized = windowState.placement == WindowPlacement.Maximized
                                                 )
                                             }
-                                            getKoin().get<PlaybackEngine>().release()
+                                            getKoin().getOrNull<PlaybackEngine>()?.release()
                                             exitApplication()
                                         }
                                     )
@@ -228,4 +227,46 @@ private fun WindowControlBtn(
             modifier = Modifier.size(16.dp)
         )
     }
+}
+
+private fun screenWorkArea(): Rectangle {
+    val env = GraphicsEnvironment.getLocalGraphicsEnvironment()
+    return runCatching { env.maximumWindowBounds }.getOrElse {
+        runCatching { env.defaultScreenDevice.defaultConfiguration.bounds }.getOrNull()
+            ?: Rectangle(0, 0, 1280, 800)
+    }
+}
+
+private fun safeWindowBounds(
+    workArea: Rectangle,
+    saved: WindowBounds?,
+    restoreBounds: Boolean
+): Pair<WindowPosition, DpSize> {
+    val areaX = workArea.x
+    val areaY = workArea.y
+    val areaW = workArea.width.coerceAtLeast(320)
+    val areaH = workArea.height.coerceAtLeast(240)
+    val margin = 8
+    val maxW = (areaW - margin * 2).coerceAtLeast(320)
+    val maxH = (areaH - margin * 2).coerceAtLeast(240)
+
+    val useSaved = restoreBounds && saved != null
+    val preferredW = if (useSaved) saved!!.width else 1280
+    val preferredH = if (useSaved) saved!!.height else 800
+    val width = preferredW.coerceIn(minOf(960, maxW), maxW)
+    val height = preferredH.coerceIn(minOf(600, maxH), maxH)
+
+    val position = if (useSaved) {
+        val minX = areaX
+        val maxX = (areaX + areaW - width).coerceAtLeast(minX)
+        val minY = areaY
+        val maxY = (areaY + areaH - height).coerceAtLeast(minY)
+        WindowPosition(
+            saved!!.x.coerceIn(minX, maxX).dp,
+            saved.y.coerceIn(minY, maxY).dp
+        )
+    } else {
+        WindowPosition.Aligned(Alignment.Center)
+    }
+    return position to DpSize(width.dp, height.dp)
 }

@@ -13,6 +13,7 @@ import com.moviebox.desktop.core.model.MediaItem
 import com.moviebox.desktop.core.model.MediaType
 import com.moviebox.desktop.core.model.PaginatedResult
 import com.moviebox.desktop.core.model.PlayableSource
+import com.moviebox.desktop.core.model.StreamingServers
 import com.moviebox.desktop.core.model.ThemeMode
 import com.moviebox.desktop.core.network.NetworkResult
 import com.moviebox.desktop.core.network.api.GitHubReleaseApi
@@ -256,7 +257,8 @@ class SettingsRepositoryImpl(
             preferredAudioLanguage = map["audio_lang"] ?: "en",
             startFullscreenOnPlay = map["start_fullscreen"]?.toBooleanStrictOrNull() ?: false,
             restoreWindowBounds = map["restore_bounds"]?.toBooleanStrictOrNull() ?: true,
-            checkUpdatesOnStartup = map["check_updates"]?.toBooleanStrictOrNull() ?: true
+            checkUpdatesOnStartup = map["check_updates"]?.toBooleanStrictOrNull() ?: true,
+            defaultStreamingServerId = StreamingServers.byId(map["default_stream_server"]).id
         )
     }
 
@@ -320,10 +322,10 @@ class SettingsRepositoryImpl(
         return WindowBounds(x, y, w, h, max)
     }
 
-    override suspend fun getTmdbApiKey(): String? = settingsDao.getString("tmdb_api_key")
-
-    override suspend fun setTmdbApiKey(key: String) {
-        settingsDao.set("tmdb_api_key", key.trim())
+    override suspend fun setDefaultStreamingServer(serverId: String) {
+        val server = StreamingServers.byId(serverId)
+        settingsDao.set("default_stream_server", server.id)
+        _settings.value = _settings.value.copy(defaultStreamingServerId = server.id)
     }
 }
 

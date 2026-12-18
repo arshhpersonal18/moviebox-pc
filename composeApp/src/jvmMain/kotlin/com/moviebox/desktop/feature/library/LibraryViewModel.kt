@@ -4,6 +4,7 @@ import com.moviebox.desktop.core.model.HistoryEntry
 import com.moviebox.desktop.core.model.MediaItem
 import com.moviebox.desktop.core.model.MviViewModel
 import com.moviebox.desktop.core.model.PlayableSource
+import com.moviebox.desktop.core.model.StreamingServers
 import com.moviebox.desktop.data.CatalogRepository
 import com.moviebox.desktop.data.HistoryRepository
 import com.moviebox.desktop.data.LibraryRepository
@@ -53,6 +54,10 @@ class LibraryViewModel(
     }
 
     private fun openHistory(entry: HistoryEntry) {
+        StreamingServers.embeddedFromHistory(entry)?.let { embedded ->
+            sendEffect(LibraryEffect.NavigateToPlayer(embedded, 0L))
+            return
+        }
         val uri = entry.sourceUri
         if (uri != null) {
             val source = if (entry.mediaKey.startsWith("ia:")) {

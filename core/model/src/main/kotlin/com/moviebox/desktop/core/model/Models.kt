@@ -101,6 +101,29 @@ sealed interface PlayableSource {
         override val licenseLabel: String = "Public Domain · Internet Archive",
         override val attribution: String = "Courtesy of Internet Archive (archive.org)"
     ) : PlayableSource
+
+    /**
+     * Third-party web player rendered inside the desktop app's embedded Chromium view.
+     */
+    data class Embedded(
+        override val sourceId: String,
+        override val title: String,
+        override val uri: String,
+        val providerId: String,
+        val providerName: String,
+        val providerBadge: String,
+        val mediaType: MediaType,
+        val tmdbId: Int,
+        val season: Int = 1,
+        val episode: Int = 1,
+        val episodeTitle: String? = null,
+        val sandboxSafe: Boolean = true,
+        override val licenseLabel: String = "Embedded Web Stream · $providerName",
+        override val attribution: String? = "Third-party player supplied by $providerName"
+    ) : PlayableSource {
+        val episodeLabel: String?
+            get() = if (mediaType == MediaType.TV) "S$season · E$episode" else null
+    }
 }
 
 data class HistoryEntry(
@@ -145,7 +168,8 @@ data class AppSettings(
     val preferredAudioLanguage: String = "en",
     val startFullscreenOnPlay: Boolean = false,
     val restoreWindowBounds: Boolean = true,
-    val checkUpdatesOnStartup: Boolean = true
+    val checkUpdatesOnStartup: Boolean = true,
+    val defaultStreamingServerId: String = StreamingServers.DEFAULT_ID
 )
 
 data class AppReleaseInfo(
@@ -159,8 +183,8 @@ data class AppReleaseInfo(
 )
 
 object AppVersion {
-    const val NAME = "2.0.0"
-    const val CODE = 200
+    const val NAME = "2.1.0"
+    const val CODE = 210
     const val PRODUCT_NAME = "Moviebox PC"
     const val GITHUB_OWNER = "arshhpersonal18"
     const val GITHUB_REPO = "moviebox-pc"

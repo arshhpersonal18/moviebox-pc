@@ -27,9 +27,8 @@ class SettingsViewModel(
         when (intent) {
             SettingsIntent.Init -> scope.launch {
                 settingsRepo.load()
-                val key = settingsRepo.getTmdbApiKey().orEmpty()
                 val cacheMb = computeCacheSizeMb()
-                setState { copy(tmdbKeyInput = key, cacheSizeMb = cacheMb) }
+                setState { copy(cacheSizeMb = cacheMb) }
                 if (state.value.settings.checkUpdatesOnStartup) {
                     checkUpdates()
                 }
@@ -42,10 +41,9 @@ class SettingsViewModel(
             is SettingsIntent.SetStartFullscreen -> scope.launch { settingsRepo.setStartFullscreen(intent.enabled) }
             is SettingsIntent.SetRestoreBounds -> scope.launch { settingsRepo.setRestoreWindowBounds(intent.enabled) }
             is SettingsIntent.SetCheckUpdates -> scope.launch { settingsRepo.setCheckUpdatesOnStartup(intent.enabled) }
-            is SettingsIntent.UpdateTmdbKeyInput -> setState { copy(tmdbKeyInput = intent.key) }
-            SettingsIntent.SaveTmdbKey -> scope.launch {
-                settingsRepo.setTmdbApiKey(state.value.tmdbKeyInput)
-                sendEffect(SettingsEffect.ShowMessage("TMDB API key saved locally"))
+            is SettingsIntent.SetDefaultStreamingServer -> scope.launch {
+                settingsRepo.setDefaultStreamingServer(intent.serverId)
+                sendEffect(SettingsEffect.ShowMessage("Default streaming server updated"))
             }
             SettingsIntent.ClearCache -> scope.launch {
                 withContext(Dispatchers.IO) {

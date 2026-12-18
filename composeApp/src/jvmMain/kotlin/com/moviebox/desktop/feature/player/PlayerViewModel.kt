@@ -1,7 +1,10 @@
 package com.moviebox.desktop.feature.player
 
+import com.moviebox.desktop.core.model.MediaItem
 import com.moviebox.desktop.core.model.MediaType
 import com.moviebox.desktop.core.model.MviViewModel
+import com.moviebox.desktop.core.model.PlayableSource
+import com.moviebox.desktop.core.model.StreamingServers
 import com.moviebox.desktop.core.playback.PlaybackEngine
 import com.moviebox.desktop.core.playback.PlaybackStatus
 import com.moviebox.desktop.data.HistoryRepository
@@ -34,30 +37,61 @@ class PlayerViewModel(
         when (intent) {
             is PlayerIntent.Open -> scope.launch {
                 val prefs = settings.settings.first()
-                engine.setVolume(prefs.defaultVolume)
-                engine.setSpeed(prefs.defaultPlaybackSpeed)
-
-                val savedProgress = if (intent.startPositionMs > 0L) {
-                    intent.startPositionMs
-                } else {
-                    history.getProgress(intent.source.sourceId)?.first ?: 0L
+                val embedded = intent.source as? PlayableSource.Embedded
+                setState {
+                    copy(
+                        source = intent.source,
+                        linkedItem = intent.linkedItem
+                    )
                 }
+                persistEmbedded(intent.source, intent.linkedItem)
 
-                history.recordPlayback(
-                    source = intent.source,
-                    type = intent.linkedItem?.type ?: MediaType.MOVIE,
-                    tmdbId = intent.linkedItem?.id,
-                    posterPath = intent.linkedItem?.posterPath,
-                    backdropPath = intent.linkedItem?.backdropPath
-                )
-
-                setState { copy(linkedItem = intent.linkedItem) }
-                engine.load(intent.source, savedProgress)
+                if (embedded != null) {
+                    if (state.value.playback.source != null) engine.stop()
+                } else {
+                    engine.setVolume(prefs.defaultVolume)
+                    engine.setSpeed(prefs.defaultPlaybackSpeed)
+                    val savedProgress = if (intent.startPositionMs > 0L) {
+                        intent.startPositionMs
+                    } else {
+                        history.getProgress(intent.source.sourceId)?.first ?: 0L
+                    }
+                    engine.load(intent.source, savedProgress)
+                }
 
                 if (prefs.startFullscreenOnPlay && !state.value.isFullscreen) {
                     setState { copy(isFullscreen = true) }
                     sendEffect(PlayerEffect.FullscreenChanged(true))
                 }
+            }
+            is PlayerIntent.SwitchServer -> scope.launch {
+                val cur = state.value.source as? PlayableSource.Embedded ?: return@launch
+                val next = StreamingServers.embed(
+                    serverId = intent.serverId,
+                    type = cur.mediaType,
+                    tmdbId = cur.tmdbId,
+                    title = cur.title,
+                    season = cur.season,
+                    episode = cur.episode,
+                    episodeTitle = cur.episodeTitle
+                )
+                switchEmbedded(next)
+            }
+            is PlayerIntent.SkipEpisode -> scope.launch {
+                val cur = state.value.source as? PlayableSource.Embedded ?: return@launch
+                if (cur.mediaType != MediaType.TV) return@launch
+                val target = cur.episode + intent.delta
+                if (target < 1) return@launch
+                val next = StreamingServers.embed(
+                    serverId = cur.providerId,
+                    type = MediaType.TV,
+                    tmdbId = cur.tmdbId,
+                    title = cur.title,
+                    season = cur.season,
+                    episode = target,
+                    episodeTitle = null
+                )
+                switchEmbedded(next)
             }
             PlayerIntent.TogglePlayPause -> engine.togglePlayPause()
             is PlayerIntent.SeekTo -> engine.seekTo(intent.positionMs)
@@ -84,7 +118,27 @@ class PlayerViewModel(
         }
     }
 
+    private suspend fun switchEmbedded(next: PlayableSource.Embedded) {
+        setState { copy(source = next) }
+        persistEmbedded(next, state.value.linkedItem)
+    }
+
+    private suspend fun persistEmbedded(source: PlayableSource, linked: MediaItem?) {
+        val embedded = source as? PlayableSource.Embedded ?: return
+        history.recordPlayback(
+            source = source,
+            type = linked?.type ?: embedded.mediaType,
+            tmdbId = linked?.id ?: embedded.tmdbId,
+            posterPath = linked?.posterPath,
+            backdropPath = linked?.backdropPath,
+            seasonNumber = embedded.season.takeIf { embedded.mediaType == MediaType.TV },
+            episodeNumber = embedded.episode.takeIf { embedded.mediaType == MediaType.TV },
+            episodeName = embedded.episodeTitle
+        )
+    }
+
     private suspend fun persistCurrentProgress() {
+        if (state.value.source is PlayableSource.Embedded) return
         val pb = state.value.playback
         val src = pb.source ?: return
         if (pb.durationMs > 0L && (pb.status == PlaybackStatus.PLAYING || pb.status == PlaybackStatus.PAUSED)) {

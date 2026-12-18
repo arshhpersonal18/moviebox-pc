@@ -41,10 +41,7 @@ val appModule = module {
     single { SettingsDao(get()) }
 
     single<SettingsRepository> { SettingsRepositoryImpl(get()) }
-    single {
-        val settingsRepo: SettingsRepository = get()
-        TmdbCredentialProvider(persistedKeyProvider = { runBlocking { settingsRepo.getTmdbApiKey() } })
-    }
+    single<TmdbCredentialProvider> { TmdbCredentialProvider() }
 
     single { TmdbApi(get(), get()) }
     single { InternetArchiveApi(get()) }
@@ -60,7 +57,7 @@ val appModule = module {
     single { HomeViewModel(get(), get(), get()) }
     single { DiscoverViewModel(get()) }
     single { SearchViewModel(get(), get()) }
-    factory { DetailsViewModel(get(), get(), get()) }
+    factory { DetailsViewModel(get(), get(), get(), get()) }
     single { LibraryViewModel(get(), get(), get()) }
     single { PlayerViewModel(get(), get(), get()) }
     single { SettingsViewModel(get(), get()) }

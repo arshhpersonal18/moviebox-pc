@@ -2,7 +2,7 @@
 !include "LogicLib.nsh"
 
 !define PRODUCT_NAME "Moviebox PC"
-!define PRODUCT_VERSION "2.0.0"
+!define PRODUCT_VERSION "2.1.0"
 !define PRODUCT_PUBLISHER "Arshit Gautam (@arshhispro)"
 !define PRODUCT_WEB_SITE "https://moviebox-v2.vercel.app"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\MovieboxPC"
@@ -33,7 +33,7 @@ Unicode True
 
 !insertmacro MUI_LANGUAGE "English"
 
-VIProductVersion "2.0.0.0"
+VIProductVersion "2.1.0.0"
 VIAddVersionKey "ProductName" "${PRODUCT_NAME}"
 VIAddVersionKey "CompanyName" "${PRODUCT_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Installer"
@@ -81,7 +81,7 @@ Section /o "Desktop Shortcut" SecDesktop
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "Core Moviebox PC v2.0.0 runtime and application files."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "Core Moviebox PC v2.1.0 runtime and application files."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecStartMenu} "Add Moviebox PC to your Windows Start Menu."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "Create a Desktop shortcut for Moviebox PC."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END

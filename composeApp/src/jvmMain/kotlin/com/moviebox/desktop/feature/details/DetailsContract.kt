@@ -16,6 +16,7 @@ data class DetailsState(
     val selectedSeason: Int = 1,
     val episodes: List<Episode> = emptyList(),
     val episodesLoading: Boolean = false,
+    val selectedServerId: String = "vidlink",
     val error: String? = null
 ) : UiState
 
@@ -23,6 +24,8 @@ sealed interface DetailsIntent : UiIntent {
     data class Load(val type: MediaType, val id: Int) : DetailsIntent
     data object ToggleWatchlist : DetailsIntent
     data class SelectSeason(val seasonNumber: Int) : DetailsIntent
+    data class SelectServer(val serverId: String) : DetailsIntent
+    data class PlayEmbedded(val episode: Episode? = null) : DetailsIntent
     data class OpenSimilar(val item: MediaItem) : DetailsIntent
     data class PlayLocalSource(val source: PlayableSource.LocalFile) : DetailsIntent
 }
